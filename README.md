@@ -6,6 +6,8 @@ Envsgen is a lightweight CLI utility that reads TOML configuration files, resolv
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+> 🤖 **AI Agent Ready:** Envsgen provides an official [SKILL.md](https://raw.githubusercontent.com/mcisback/envsgen/refs/heads/main/skills/envsgen/SKILL.md) file for AI coding agents, including OpenCode, Claude Code, Codex, Pi, Cursor, GitHub Copilot, and Gemini CLI. See [AI Agent Integration](#-ai-agent-integration) for setup instructions.
+
 ---
 
 ## Real World Example:
@@ -26,6 +28,7 @@ Envsgen is a lightweight CLI utility that reads TOML configuration files, resolv
 ## 📋 Table of Contents
 
 - [Installation](#-installation)
+- [AI Agent Integration](#-ai-agent-integration)
 - [Quick Start](#-quick-start)
 - [Usage](#-usage)
 - [Configuration Structure](#-configuration-structure)
@@ -47,22 +50,26 @@ Envsgen is a lightweight CLI utility that reads TOML configuration files, resolv
 ### Using Make (Recommended)
 
 **Install to /usr/local/bin:**
+
 ```bash
 make install
 ```
 
 **Install to custom directory:**
+
 ```bash
 INSTALL_DIR=$HOME/.local/bin make install
 ```
 
 **Build only:**
+
 ```bash
 make build
 # Output: ./builds/envsgen
 ```
 
 **Platform-specific builds:**
+
 ```bash
 make linux      # Linux x86_64
 make windows    # Windows x86_64
@@ -74,20 +81,287 @@ make release    # Build all platforms
 ### Using Go
 
 **Build manually:**
+
 ```bash
 go mod tidy
 go build -o envsgen .
 ```
 
 **Install via go install:**
+
 ```bash
 go install ./
 ```
 
 **Manual installation:**
+
 ```bash
 sudo cp envsgen /usr/local/bin
 ```
+
+---
+
+## 🤖 AI Agent Integration
+
+Envsgen provides an official **Agent Skill** (`SKILL.md`) that teaches AI coding agents how to use Envsgen correctly.
+
+The skill is based on the actual Go implementation and includes CLI usage, TOML configuration patterns, variable interpolation, environment inheritance, output formats, security considerations, and implementation-specific limitations.
+
+- [View SKILL.md](./skills/envsgen/SKILL.md)
+- [Raw SKILL.md](https://raw.githubusercontent.com/mcisback/envsgen/refs/heads/main/skills/envsgen/SKILL.md)
+- [Agent Skills Specification](https://agentskills.io/)
+
+### Quick Installation (Recommended)
+
+Using the [Skills CLI](https://github.com/vercel-labs/skills), you can install the Envsgen skill into supported AI coding agents:
+
+```bash
+npx skills add mcisback/envsgen --skill envsgen
+```
+
+Follow the interactive prompts to select your preferred agents.
+
+To install the skill globally:
+
+```bash
+npx skills add mcisback/envsgen --skill envsgen -g
+```
+
+### Manual Installation
+
+You can also install the skill manually without using Node.js or the Skills CLI.
+
+Set the following variable in your terminal before running any of the installation commands below:
+
+```bash
+SKILL_URL="https://raw.githubusercontent.com/mcisback/envsgen/refs/heads/main/skills/envsgen/SKILL.md"
+```
+
+Choose either a project-level installation, which can be shared with your team through Git, or a global installation, which makes the skill available across your projects.
+
+#### OpenCode
+
+[Documentation](https://opencode.ai/docs/skills/)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .opencode/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .opencode/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.config/opencode/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.config/opencode/skills/envsgen/SKILL.md
+```
+
+OpenCode automatically discovers available skills and loads their instructions when needed.
+
+#### Claude Code
+
+[Documentation](https://code.claude.com/docs/en/skills)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .claude/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .claude/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.claude/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.claude/skills/envsgen/SKILL.md
+```
+
+Invoke the skill explicitly:
+
+```text
+/envsgen
+```
+
+Claude Code can also invoke the skill automatically when the task matches its description.
+
+#### OpenAI Codex
+
+[Documentation](https://developers.openai.com/codex/skills/)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .agents/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .agents/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.agents/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.agents/skills/envsgen/SKILL.md
+```
+
+Invoke the skill explicitly:
+
+```text
+$envsgen
+```
+
+Codex can also discover and use the skill automatically based on its description.
+
+#### Pi Coding Agent
+
+[Documentation](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .pi/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .pi/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.pi/agent/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.pi/agent/skills/envsgen/SKILL.md
+```
+
+Invoke the skill explicitly:
+
+```text
+/skill:envsgen
+```
+
+#### Cursor
+
+[Documentation](https://cursor.com/docs/context/skills)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .cursor/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .cursor/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.cursor/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.cursor/skills/envsgen/SKILL.md
+```
+
+Use `/envsgen` in Agent chat or let Cursor discover the skill automatically.
+
+#### GitHub Copilot (VS Code)
+
+[Documentation](https://code.visualstudio.com/docs/copilot/customization/agent-skills)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .github/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .github/skills/envsgen/SKILL.md
+```
+
+GitHub Copilot can discover the skill and load its instructions when relevant to the current task.
+
+#### Gemini CLI
+
+[Documentation](https://geminicli.com/docs/cli/skills/)
+
+**Project-level installation:**
+
+```bash
+mkdir -p .gemini/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .gemini/skills/envsgen/SKILL.md
+```
+
+**Global installation:**
+
+```bash
+mkdir -p ~/.gemini/skills/envsgen
+curl -fsSL "$SKILL_URL" -o ~/.gemini/skills/envsgen/SKILL.md
+```
+
+List available skills from within Gemini CLI:
+
+```text
+/skills list
+```
+
+#### Other AI Agents
+
+The Envsgen skill follows the open Agent Skills specification and can be used with other compatible agents.
+
+For agents supporting the shared `.agents/skills/` directory:
+
+```bash
+mkdir -p .agents/skills/envsgen
+curl -fsSL "$SKILL_URL" -o .agents/skills/envsgen/SKILL.md
+```
+
+Alternatively, place the `SKILL.md` file inside the skill directory specified by your agent's documentation.
+
+### Supported Agent Paths
+
+| Agent                    | Project-level directory | Global directory             |
+| ------------------------ | ----------------------- | ---------------------------- |
+| OpenCode                 | `.opencode/skills/`     | `~/.config/opencode/skills/` |
+| Claude Code              | `.claude/skills/`       | `~/.claude/skills/`          |
+| OpenAI Codex             | `.agents/skills/`       | `~/.agents/skills/`          |
+| Pi                       | `.pi/skills/`           | `~/.pi/agent/skills/`        |
+| Cursor                   | `.cursor/skills/`       | `~/.cursor/skills/`          |
+| GitHub Copilot (VS Code) | `.github/skills/`       | See agent documentation      |
+| Gemini CLI               | `.gemini/skills/`       | `~/.gemini/skills/`          |
+
+Each directory should contain an `envsgen/SKILL.md` file.
+
+### Using the Skill
+
+Make sure Envsgen is installed and available in your PATH:
+
+```bash
+command -v envsgen
+envsgen --help
+```
+
+Start a new session with your AI coding agent after installing the skill.
+
+**Example prompts:**
+
+```text
+Use Envsgen to create a centralized TOML configuration
+for my frontend, backend, and PostgreSQL database.
+Generate separate environment files for local, staging,
+and production environments.
+```
+
+```text
+Convert my existing .env files, Docker Compose files,
+and Caddyfiles into a modular Envsgen configuration
+with a single source of truth.
+```
+
+```text
+Create a generation script using Envsgen that validates
+required environment variables and generates all
+configuration files for my production environment.
+```
+
+### Updating the Skill
+
+If you installed the skill using the Skills CLI:
+
+```bash
+npx skills update
+```
+
+For manual installations, repeat the corresponding `curl` command to replace your local `SKILL.md` with the latest version.
+
+> **Note:** Installing the skill does not install the Envsgen executable itself. Follow the [Installation](#-installation) instructions to install the CLI. Skill discovery and explicit invocation may vary depending on your agent version.
 
 ---
 
@@ -96,6 +370,7 @@ sudo cp envsgen /usr/local/bin
 ### 1. Create a configuration file
 
 **config.toml:**
+
 ```toml
 [shared]
 JWT_SECRET = "supersecret"
@@ -139,21 +414,21 @@ envsgen <path/to/config.toml> <section> [options]
 
 ### Command-Line Options
 
-| Option | Alias | Description |
-|--------|-------|-------------|
-| `--dotenv` | `-de` | Output dotenv format (default) |
-| `--json` | `-j` | Output JSON format |
-| `--yaml` | `-y` | Output YAML format |
-| `--caddy` | `-cy` | Output Caddyfile format |
-| `--docker` | `-d` | Output Docker Compose YAML |
-| `--envs`, `--bash` | `-ev` | Output Bash export script |
-| `--output PATH` | `-o` | Write to file instead of stdout |
-| `--expand` | `-e` | Include nested sections recursively |
-| `--allow-shell` | | Enable shell command execution |
-| `--ignore-missing-vars` | `-iv` | Ignore unresolved variables |
-| `--strict-vars-check` | `-sv` | Fail on unresolved variables (default) |
-| `--verbose` | `-v` | Enable verbose output |
-| `--help` | `-h` | Show help message |
+| Option                  | Alias | Description                            |
+| ----------------------- | ----- | -------------------------------------- |
+| `--dotenv`              | `-de` | Output dotenv format (default)         |
+| `--json`                | `-j`  | Output JSON format                     |
+| `--yaml`                | `-y`  | Output YAML format                     |
+| `--caddy`               | `-cy` | Output Caddyfile format                |
+| `--docker`              | `-d`  | Output Docker Compose YAML             |
+| `--envs`, `--bash`      | `-ev` | Output Bash export script              |
+| `--output PATH`         | `-o`  | Write to file instead of stdout        |
+| `--expand`              | `-e`  | Include nested sections recursively    |
+| `--allow-shell`         |       | Enable shell command execution         |
+| `--ignore-missing-vars` | `-iv` | Ignore unresolved variables            |
+| `--strict-vars-check`   | `-sv` | Fail on unresolved variables (default) |
+| `--verbose`             | `-v`  | Enable verbose output                  |
+| `--help`                | `-h`  | Show help message                      |
 
 ### Important Notes
 
@@ -187,11 +462,13 @@ DEBUG = true
 ### Section Inheritance
 
 When selecting `backend.local` **without** `--expand`:
+
 - Inherits all keys from `[backend]`
 - Overrides inherited keys with its own values
 - Only immediate keys are output (no nested tables)
 
 When selecting `backend` **with** `--expand`:
+
 - Includes all nested sections
 - Keys are namespaced: `LOCAL__DEBUG=true`
 - Creates hierarchical structure
@@ -264,11 +541,13 @@ LOG_FILE = "/var/log/${config.ENV_NAME}.log"
 ### Error Handling
 
 **By default (strict mode):**
+
 - Unresolved variables cause immediate exit with error
 - Missing TOML keys trigger errors
 - Variables resolving to objects (not primitives) trigger errors
 
 **With `--ignore-missing-vars`:**
+
 - Unresolved variables remain as `${...}` literals
 - Warnings printed to stderr (with `--verbose`)
 - Processing continues
@@ -316,7 +595,7 @@ BASE_URL = "http://localhost:8000/api"
 FRONTEND_URL = "${frontend.local.NEXTAUTH_URL}"
 MONGODB_URI = "${shared.mongodb.local.MONGODB_URI}"
 PORTS = [
-    "${shared.PORT}", 
+    "${shared.PORT}",
     "4000"
 ]
 MYSQL_ROOT_PASSWORD = "${shared.mysql.local.MYSQL_ROOT_PASSWORD}"
@@ -339,6 +618,7 @@ envsgen config.toml backend
 ```
 
 **Output:**
+
 ```dotenv
 GOOGLE_ID=google_oauth_client_id_example
 GOOGLE_SECRET=google_oauth_client_secret_example
@@ -346,6 +626,7 @@ JWT_SECRET=demo_jwt_secret_change_me
 ```
 
 **With `--expand`:**
+
 ```dotenv
 GOOGLE_SECRET=google_oauth_client_secret_example
 JWT_SECRET=demo_jwt_secret_change_me
@@ -368,11 +649,13 @@ GOOGLE_ID=google_oauth_client_id_example
 ```
 
 **Inheritance of parent + overwrite values:**
+
 ```bash
 envsgen config.toml backend.local
 ```
 
 **Output:**
+
 ```dotenv
 PORTS=[8000 4000]
 FRONTEND_URL=http://localhost:3000
@@ -390,11 +673,13 @@ BASE_URL=http://localhost:8000/api
 ### 2. JSON
 
 **Command:**
+
 ```bash
 envsgen config.toml backend --json
 ```
 
 **Output:**
+
 ```json
 {
   "BASE_URL": "https://api.example.com/v1",
@@ -404,6 +689,7 @@ envsgen config.toml backend --json
 ```
 
 **With `--expand`:**
+
 ```json
 {
   "GOOGLE_ID": "google_oauth_client_id_example",
@@ -417,10 +703,7 @@ envsgen config.toml backend --json
     "MYSQL_PASSWORD": "appuserpass",
     "MYSQL_ROOT_PASSWORD": "rootpassword123",
     "MYSQL_USER": "appuser",
-    "PORTS": [
-      "8000",
-      "4000"
-    ]
+    "PORTS": ["8000", "4000"]
   },
   "production": {
     "BASE_URL": "https://www.mysite.com/api",
@@ -437,11 +720,13 @@ envsgen config.toml backend --json
 ### 3. YAML
 
 **Command:**
+
 ```bash
 envsgen config.toml backend --yaml
 ```
 
 **Output:**
+
 ```yaml
 BASE_URL: https://api.example.com/v1
 JWT_SECRET: supersecret
@@ -449,6 +734,7 @@ PORT: 8000
 ```
 
 **With `--expand`:**
+
 ```toml
 GOOGLE_ID: google_oauth_client_id_example
 GOOGLE_SECRET: google_oauth_client_secret_example
@@ -474,15 +760,16 @@ production:
   MYSQL_USER: appuser
 ```
 
-
 ### 4. Bash Export Script
 
 **Command:**
+
 ```bash
 envsgen config.toml backend --bash -o set-env.sh
 ```
 
 **Output (set-env.sh):**
+
 ```bash
 #!/bin/bash
 
@@ -492,6 +779,7 @@ export PORT="8000"
 ```
 
 **With `--expand`:**
+
 ```bash
 #!/bin/bash
 
@@ -516,6 +804,7 @@ export JWT_SECRET="demo_jwt_secret_change_me"
 ```
 
 **Usage:**
+
 ```bash
 source set-env.sh
 ```
@@ -523,6 +812,7 @@ source set-env.sh
 ### 5. Docker Compose
 
 **Command:**
+
 ```bash
 envsgen config.toml docker.local --docker -o docker-compose.yml
 ```
@@ -532,11 +822,13 @@ See [Docker Compose Example](#docker-compose-generation) below.
 ### 6. Caddyfile
 
 **Command:**
+
 ```bash
 envsgen config.toml caddy --caddy -o Caddyfile
 ```
 
 **Input TOML:**
+
 ```toml
 [caddy."example.com"]
 reverse_proxy = "localhost:8000"
@@ -546,6 +838,7 @@ email = "admin@example.com"
 ```
 
 **Output (Caddyfile):**
+
 ```
 example.com {
 	reverse_proxy localhost:8000
@@ -592,6 +885,7 @@ api.example.com {
 Keep configurations modular by importing other TOML files:
 
 **shared.toml:**
+
 ```toml
 [shared]
 JWT_SECRET = "supersecret"
@@ -599,6 +893,7 @@ PROD_HOST = "https://api.example.com"
 ```
 
 **config.toml:**
+
 ```toml
 #!import ./shared.toml
 # or
@@ -610,6 +905,7 @@ JWT_SECRET = "${shared.JWT_SECRET}"
 ```
 
 **Features:**
+
 - `.toml` extension is optional
 - Relative paths resolved from config file directory
 - Recursive imports supported (nested imports)
@@ -618,6 +914,7 @@ JWT_SECRET = "${shared.JWT_SECRET}"
 ### Hierarchical Configuration
 
 **Example structure:**
+
 ```toml
 [app]
 NAME = "MyApp"
@@ -633,11 +930,13 @@ PASSWORD = "secret"
 ```
 
 **With `--expand`:**
+
 ```bash
 envsgen config.toml app --expand
 ```
 
 **Output (dotenv):**
+
 ```dotenv
 NAME=MyApp
 VERSION=1.0.0
@@ -654,6 +953,7 @@ DATABASE__CREDENTIALS__PASSWORD=secret
 ### Full-Stack Application Setup
 
 **master.toml:**
+
 ```toml
 [shared]
 JWT_SECRET = "demo_jwt_secret_change_me"
@@ -744,6 +1044,7 @@ envsgen master.toml backend.production --bash -o scripts/set-prod-env.sh
 ### Docker Compose Generation
 
 **Input (config.toml):**
+
 ```toml
 [docker.local.services.caddy]
 image = "caddy:latest"
@@ -775,11 +1076,13 @@ driver = "bridge"
 ```
 
 **Generate Docker Compose:**
+
 ```bash
 envsgen config.toml docker.local --docker -o docker-compose.yml
 ```
 
 **Output (docker-compose.yml):**
+
 ```yaml
 networks:
   web:
@@ -824,6 +1127,7 @@ volumes:
 ### Multi-Environment Strategy
 
 **Project structure:**
+
 ```
 project/
 ├── configs/
@@ -840,6 +1144,7 @@ project/
 ```
 
 **Generation script (generate-configs.sh):**
+
 ```bash
 #!/bin/bash
 
@@ -873,49 +1178,62 @@ echo "✅ All configurations generated successfully!"
 ### Common Issues
 
 **1. Variable not found**
+
 ```
 Error resolving variable 'shared.MISSING_KEY': key 'MISSING_KEY' not found
 ```
+
 **Solution:** Ensure the key exists in your TOML file or use `--ignore-missing-vars`
 
 **2. Section not found**
+
 ```
 Error: section 'backend.typo' not found
 ```
+
 **Solution:** Check section name spelling and TOML structure
 
 **3. Shell command returns empty**
+
 ```
 GIT_SHA=
 ```
+
 **Solution:** Add `--allow-shell` flag to enable command execution
 
 **4. Import file not found**
+
 ```
 Error #!import file './missing.toml': no such file or directory
 ```
+
 **Solution:** Check import path is correct relative to config file location
 
 **5. Variable resolves to object**
+
 ```
 Error: variable 'shared.database' resolves to an object, expected a primitive value
 ```
+
 **Solution:** Reference specific keys within the object: `${shared.database.HOST}`
 
 ### Debug Tips
 
 **Enable verbose mode:**
+
 ```bash
 envsgen config.toml backend --verbose
 ```
 
 **Test variable resolution:**
+
 ```bash
 # Output JSON to see resolved values
 envsgen config.toml backend --json --expand | jq
 ```
 
 **Validate TOML syntax:**
+
 ```bash
 # Use a TOML validator
 toml-cli check config.toml
@@ -941,6 +1259,7 @@ toml-cli check config.toml
 ### Contributions Welcome
 
 We welcome contributions! Areas where help is needed:
+
 - Additional output format support (Kubernetes ConfigMap, Terraform tfvars, etc.)
 - Improved documentation and examples
 - Bug reports and feature requests

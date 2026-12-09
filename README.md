@@ -2,9 +2,45 @@
 
 **A powerful configuration management tool that transforms TOML into multiple output formats**
 
-Envsgen is a lightweight CLI utility that reads TOML configuration files, resolves variable interpolations, and generates environment configurations in various formats including dotenv, JSON, YAML, Docker Compose, Caddyfile, and Bash scripts.
+[![Install Envsgen Skill](https://img.shields.io/badge/INSTALL_SKILL-npx_skills_add_mcisback%2Fenvsgen-8B5CF6?style=for-the-badge&logo=terminal&logoColor=white)](https://github.com/mcisback/envsgen/tree/main/skills/envsgen)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Made%20with-Go-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![GitHub release](https://img.shields.io/github/v/release/mcisback/envsgen)](https://github.com/mcisback/envsgen/releases)
+[![GitHub stars](https://img.shields.io/github/stars/mcisback/envsgen?style=flat&logo=github)](https://github.com/mcisback/envsgen/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/mcisback/envsgen)](https://github.com/mcisback/envsgen/forks)
+[![GitHub issues](https://img.shields.io/github/issues/mcisback/envsgen)](https://github.com/mcisback/envsgen/issues)
+[![Last commit](https://img.shields.io/github/last-commit/mcisback/envsgen)](https://github.com/mcisback/envsgen/commits/main)
+[![Downloads](https://img.shields.io/github/downloads/mcisback/envsgen/total)](https://github.com/mcisback/envsgen/releases)
+
+[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-Compatible-8B5CF6?logo=markdown&logoColor=white)](https://agentskills.io/)
+[![SKILL.md](https://img.shields.io/badge/SKILL.md-Available-22C55E?logo=markdown&logoColor=white)](./skills/envsgen/SKILL.md)
+[![Install Skill](https://img.shields.io/badge/npx%20skills-Install-black?logo=npm&logoColor=white)](https://github.com/mcisback/envsgen/tree/main/skills/envsgen)
+[![OpenCode](https://img.shields.io/badge/OpenCode-Compatible-18181B)](https://opencode.ai/)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-Compatible-D97757?logo=claude&logoColor=white)](https://code.claude.com/)
+[![Codex](https://img.shields.io/badge/Codex-Compatible-10A37F)](https://developers.openai.com/codex/)
+[![Pi](https://img.shields.io/badge/Pi-Compatible-A855F7)](https://github.com/badlogic/pi-mono)
+[![Cursor](https://img.shields.io/badge/Cursor-Compatible-black?logo=cursor&logoColor=white)](https://cursor.com/)
+[![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-Compatible-8957E5?logo=githubcopilot&logoColor=white)](https://github.com/features/copilot)
+[![Gemini CLI](https://img.shields.io/badge/Gemini%20CLI-Compatible-4285F4?logo=googlegemini&logoColor=white)](https://github.com/google-gemini/gemini-cli)
+
+![TOML](https://img.shields.io/badge/Input-TOML-9C4121?logo=toml&logoColor=white)
+![Dotenv](https://img.shields.io/badge/Output-Dotenv-ECD53F?logo=dotenv&logoColor=black)
+![JSON](https://img.shields.io/badge/Output-JSON-000000?logo=json&logoColor=white)
+![YAML](https://img.shields.io/badge/Output-YAML-CB171E?logo=yaml&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Output-Docker%20Compose-2496ED?logo=docker&logoColor=white)
+![Caddyfile](https://img.shields.io/badge/Output-Caddyfile-1F88C0?logo=caddy&logoColor=white)
+![Bash](https://img.shields.io/badge/Output-Bash-4EAA25?logo=gnubash&logoColor=white)
+
+![Linux](https://img.shields.io/badge/Linux-Supported-FCC624?logo=linux&logoColor=black)
+![macOS](https://img.shields.io/badge/macOS-Supported-000000?logo=apple&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-Supported-0078D4)
+![AMD64](https://img.shields.io/badge/Architecture-AMD64-555555)
+![ARM64](https://img.shields.io/badge/Architecture-ARM64-0091BD?logo=arm&logoColor=white)
+
+## WHAT IS ?
+
+Envsgen is a lightweight CLI utility that reads TOML configuration files, resolves variable interpolations, and generates environment configurations in various formats including dotenv, JSON, YAML, Docker Compose, Caddyfile, and Bash scripts.
 
 > 🤖 **AI Agent Ready:** Envsgen provides an official [SKILL.md](https://raw.githubusercontent.com/mcisback/envsgen/refs/heads/main/skills/envsgen/SKILL.md) file for AI coding agents, including OpenCode, Claude Code, Codex, Pi, Cursor, GitHub Copilot, and Gemini CLI. See [AI Agent Integration](#-ai-agent-integration) for setup instructions.
 

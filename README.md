@@ -58,17 +58,20 @@ Envsgen is a lightweight CLI utility that reads TOML configuration files, resolv
 - **Section-based generation**: Extract specific configuration sections for different environments
 - **Hierarchical support**: Optionally expand nested sections with namespaced keys
 - **Environment inheritance**: Child sections automatically inherit and override parent values
+- **Safe by default**: Missing references and unset environment variables stop generation, and a failed run never touches your existing files
 
 ---
 
 ## 📋 Table of Contents
 
+- [What's New in v1.1.0](#-whats-new-in-v110)
 - [Installation](#-installation)
 - [AI Agent Integration](#-ai-agent-integration)
 - [Quick Start](#-quick-start)
 - [Usage](#-usage)
 - [Configuration Structure](#-configuration-structure)
 - [Variable Interpolation](#-variable-interpolation)
+- [Types and Numbers](#-types-and-numbers)
 - [Output Formats](#-output-formats)
 - [Advanced Features](#-advanced-features)
 - [Real-World Examples](#-real-world-examples)
@@ -77,11 +80,30 @@ Envsgen is a lightweight CLI utility that reads TOML configuration files, resolv
 
 ---
 
+## 🆕 What's New in v1.1.0
+
+This release fixes four bugs that could silently produce wrong configuration:
+
+| Before (v1.0.1 and earlier)                                          | Now                                                                       |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `1.05` became `150000`; a referenced `12312322` became `1.2312322e+07` | Numbers keep their exact value                                          |
+| `-o` emptied the target file even when generation failed             | The file is written only on success, and source TOML files are protected  |
+| Unset `${envs.NAME}` variables silently became empty                 | Generation stops with an error                                            |
+| `$(...)` and backticks in `--bash` output ran when sourced           | Values are escaped and set exactly as written                             |
+
+**When upgrading, check that:**
+
+- Every `${envs.NAME}` a section uses is set. For optional variables, use `export NAME=""`.
+- You don't rely on `--docker` or `--ignore-missing-vars` turning unset variables into empty values. `${envs.NAME}` now stays in the output, and Docker Compose rejects it.
+- You don't rely on `$HOME` and similar being expanded when a `--bash` script is sourced. Write `${envs.HOME}` in the TOML instead.
+
+---
+
 ## 🚀 Installation
 
 ### Prerequisites
 
-- Go 1.18 or higher (1.20+ recommended)
+- Go 1.25 or higher (Go 1.21+ can download the required version automatically)
 
 ### Using Make (Recommended)
 
@@ -123,16 +145,32 @@ go mod tidy
 go build -o envsgen .
 ```
 
-**Install via go install:**
+**Build straight into your Go bin directory:**
 
 ```bash
-go install ./
+go build -o "$(go env GOPATH)/bin/envsgen" .
 ```
+
+> Don't use `go install ./`: it installs the binary under the name `main`.
 
 **Manual installation:**
 
 ```bash
 sudo cp envsgen /usr/local/bin
+```
+
+### Updating and Checking Your Version
+
+```bash
+git pull
+make install
+envsgen          # without arguments: prints the version and all options
+```
+
+### Running the Tests
+
+```bash
+make test
 ```
 
 ---
@@ -455,13 +493,13 @@ envsgen <path/to/config.toml> <section> [options]
 | `--dotenv`              | `-de` | Output dotenv format (default)         |
 | `--json`                | `-j`  | Output JSON format                     |
 | `--yaml`                | `-y`  | Output YAML format                     |
-| `--caddy`               | `-cy` | Output Caddyfile format                |
-| `--docker`              | `-d`  | Output Docker Compose YAML             |
+| `--caddy`               | `-cy` | Output Caddyfile format (beta, expands sections) |
+| `--docker`              | `-d`  | Output Docker Compose YAML (expands sections, ignores missing variables) |
 | `--envs`, `--bash`      | `-ev` | Output Bash export script              |
-| `--output PATH`         | `-o`  | Write to file instead of stdout        |
+| `--output PATH`         | `-o`  | Write to file instead of stdout, only if generation succeeds |
 | `--expand`              | `-e`  | Include nested sections recursively    |
 | `--allow-shell`         |       | Enable shell command execution         |
-| `--ignore-missing-vars` | `-iv` | Ignore unresolved variables            |
+| `--ignore-missing-vars` | `-iv` | Leave unresolved `${...}` in the output |
 | `--strict-vars-check`   | `-sv` | Fail on unresolved variables (default) |
 | `--verbose`             | `-v`  | Enable verbose output                  |
 | `--help`                | `-h`  | Show help message                      |
@@ -470,7 +508,13 @@ envsgen <path/to/config.toml> <section> [options]
 
 - The `<section>` argument is **required** and must refer to a TOML table (e.g., `backend`, `backend.local`)
 - Single keys (e.g., `backend.local.BASE_URL`) are not supported as sections
-- Child sections inherit parent values unless overridden
+- Child sections inherit parent values unless overridden (not with `--expand`, `--docker` or `--caddy`)
+- Options go **after** the section and are read left to right. If you pass two formats, the last one wins
+- `--docker` turns strict checking off. To keep it, add the flag afterwards: `--docker --strict-vars-check`
+- Write `--output file`, not `--output=file`. Unknown options are silently ignored
+- The format is never guessed from the file name: `-o config.json` still needs `--json`
+- `--output` needs an existing directory, and refuses to overwrite your config or any file it imports
+- The line order of dotenv, Bash and Caddyfile output changes between runs. JSON and YAML keys are sorted
 
 ---
 
@@ -508,6 +552,7 @@ When selecting `backend` **with** `--expand`:
 - Includes all nested sections
 - Keys are namespaced: `LOCAL__DEBUG=true`
 - Creates hierarchical structure
+- Does **not** inherit values from parent sections: only the selected section and its children are included
 
 ---
 
@@ -547,6 +592,14 @@ export DB_PASSWORD="secure_pass"
 envsgen config.toml secrets
 ```
 
+If a variable is not set, envsgen stops instead of generating an incomplete file:
+
+```
+Error resolving variable 'envs.DB_PASSWORD': environment variable 'DB_PASSWORD' is not set
+```
+
+A variable set to an empty string is accepted, so use `export DB_PASSWORD=""` for optional values.
+
 ### 3. Shell Commands
 
 Execute shell commands (requires `--allow-shell` flag):
@@ -561,6 +614,8 @@ NODE_VERSION = "${`node --version`}"
 ```bash
 envsgen config.toml build --allow-shell
 ```
+
+Without `--allow-shell`, these values are empty. Commands can't contain a `}` character, and you should review them (including those in imported files) before enabling the flag.
 
 ### Recursive Resolution
 
@@ -591,11 +646,29 @@ LOG_FILE = "/var/log/${config.ENV_NAME}.log"
 
 ---
 
+## 🔢 Types and Numbers
+
+Numbers keep their exact value everywhere: used directly, referenced with `${...}`, or inside arrays.
+
+| TOML                | Dotenv / Bash | JSON / YAML                  |
+| ------------------- | ------------- | ---------------------------- |
+| `DEBUG = true`      | `true`        | `true`                       |
+| `PORT = 8000`       | `8000`        | `"8000"` (string)            |
+| `RATE = 1.05`       | `1.05`        | `"1.05"` (string)            |
+| `VERSION = 1.10`    | `1.1`         | `"1.1"` (string)             |
+| `VERSION = "1.10"`  | `1.10`        | `"1.10"`                     |
+| `PORTS = [80, 443]` | `[80 443]`    | `[80, 443]` (real numbers)   |
+
+- Quote values whose exact text matters, such as versions: `VERSION = "1.10"`.
+- Single numbers become strings in JSON and YAML. If your application needs real numbers, convert them with `jq`: `envsgen config.toml backend --json | jq '.PORT |= tonumber'`.
+- Most applications can't read the `[80 443]` form in dotenv files. Use a string instead: `PORTS = "80,443"`.
+
+---
+
 ## 📤 Output Formats
 
 ### 1. Dotenv (Default)
 
-**Command:**
 **TOML Source:**
 
 ```toml
@@ -649,6 +722,8 @@ MYSQL_USER = "${shared.mysql.prod.MYSQL_USER}"
 MYSQL_DATABASE = "${shared.mysql.prod.MYSQL_DATABASE}"
 MYSQL_PASSWORD = "${shared.mysql.prod.MYSQL_PASSWORD}"
 ```
+
+**Command:**
 
 ```bash
 envsgen config.toml backend
@@ -707,7 +782,11 @@ JWT_SECRET=demo_jwt_secret_change_me
 BASE_URL=http://localhost:8000/api
 ```
 
+> Values are written as they are, without quotes. If your dotenv parser needs quotes (for example around `#`), include them in the TOML: `TITLE = '"My #1 App"'`.
+
 ### 2. JSON
+
+The short examples below use the `config.toml` from [Quick Start](#-quick-start). The `--expand` examples use the longer source above.
 
 **Command:**
 
@@ -721,7 +800,7 @@ envsgen config.toml backend --json
 {
   "BASE_URL": "https://api.example.com/v1",
   "JWT_SECRET": "supersecret",
-  "PORT": 8000
+  "PORT": "8000"
 }
 ```
 
@@ -767,12 +846,12 @@ envsgen config.toml backend --yaml
 ```yaml
 BASE_URL: https://api.example.com/v1
 JWT_SECRET: supersecret
-PORT: 8000
+PORT: "8000"
 ```
 
 **With `--expand`:**
 
-```toml
+```yaml
 GOOGLE_ID: google_oauth_client_id_example
 GOOGLE_SECRET: google_oauth_client_secret_example
 JWT_SECRET: demo_jwt_secret_change_me
@@ -846,12 +925,21 @@ export JWT_SECRET="demo_jwt_secret_change_me"
 source set-env.sh
 ```
 
+Special characters (`"`, `\`, `$` and backticks) are escaped, so passwords such as `pa$$word` arrive intact and nothing in a value is executed.
+
 ### 5. Docker Compose
 
 **Command:**
 
 ```bash
 envsgen config.toml docker.local --docker -o docker-compose.yml
+```
+
+Unresolved placeholders are kept, so Docker Compose can fill in its own variables, such as `image = "myapp:${TAG:-latest}"`. If you don't use any, catch typos and missing secrets with strict checking:
+
+```bash
+envsgen config.toml docker.local --docker --strict-vars-check -o docker-compose.yml
+docker compose -f docker-compose.yml config --quiet
 ```
 
 See [Docker Compose Example](#docker-compose-generation) below.
@@ -870,8 +958,8 @@ envsgen config.toml caddy --caddy -o Caddyfile
 [caddy."example.com"]
 reverse_proxy = "localhost:8000"
 
-[caddy."example.com".tls]
-email = "admin@example.com"
+[caddy."example.com".header]
+X-Frame-Options = "DENY"
 ```
 
 **Output (Caddyfile):**
@@ -879,11 +967,13 @@ email = "admin@example.com"
 ```
 example.com {
 	reverse_proxy localhost:8000
-	tls {
-		email admin@example.com
+	header {
+		X-Frame-Options DENY
 	}
 }
 ```
+
+For a directive without arguments, use an empty string: `file_server = ""`. Values containing spaces need inner quotes: `Cache-Control = '"public, max-age=3600"'`.
 
 #### Multiple Values For Same Key
 
@@ -932,9 +1022,7 @@ PROD_HOST = "https://api.example.com"
 **config.toml:**
 
 ```toml
-#!import ./shared.toml
-# or
-#!import ./shared    # .toml extension auto-added
+#!import ./shared
 
 [backend]
 BASE_URL = "${shared.PROD_HOST}/v1"
@@ -944,9 +1032,15 @@ JWT_SECRET = "${shared.JWT_SECRET}"
 **Features:**
 
 - `.toml` extension is optional
-- Relative paths resolved from config file directory
+- Relative paths resolved from the directory of the main config file, even for imports inside imported files
 - Recursive imports supported (nested imports)
 - Absolute paths supported
+
+**Limitations:**
+
+- Nothing can follow the path on the same line, not even a comment
+- Import each file only once, and define each section (`[shared]`) in only one file: files are not merged
+- When one name starts with another (`shared`, `shared-prod`), include the `.toml` extension on both
 
 ### Hierarchical Configuration
 
@@ -1050,7 +1144,7 @@ POSTGRES_PASSWORD = "${shared.database.local.POSTGRES_PASSWORD}"
 POSTGRES_DB = "${shared.database.local.POSTGRES_DB}"
 
 [docker.local.volumes]
-postgres_data = ""
+postgres_data = {}
 
 [docker.local.networks.myapp]
 driver = "bridge"
@@ -1062,6 +1156,8 @@ driver = "bridge"
 # Set required environment variables
 export GOOGLE_OAUTH_ID="your_google_client_id"
 export GOOGLE_OAUTH_SECRET="your_google_client_secret"
+export DB_PASSWORD="your_production_db_password"
+export JWT_SECRET_PROD="your_production_jwt_secret"
 
 # Backend configurations
 envsgen master.toml backend.local -o backend/.env.local
@@ -1105,8 +1201,8 @@ volumes = ["postgres_data:/var/lib/postgresql/data"]
 networks = ["web"]
 
 [docker.local.volumes]
-caddy_data = ""
-postgres_data = ""
+caddy_data = {}
+postgres_data = {}
 
 [docker.local.networks.web]
 driver = "bridge"
@@ -1157,9 +1253,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 volumes:
-  caddy_data: ""
-  postgres_data: ""
+  caddy_data: {}
+  postgres_data: {}
 ```
+
+> Declare volumes as `{}`. Docker Compose rejects an empty string (`""`).
 
 ### Multi-Environment Strategy
 
@@ -1254,6 +1352,38 @@ Error: variable 'shared.database' resolves to an object, expected a primitive va
 
 **Solution:** Reference specific keys within the object: `${shared.database.HOST}`
 
+**6. Environment variable is not set**
+
+```
+Error resolving variable 'envs.DB_PASSWORD': environment variable 'DB_PASSWORD' is not set
+```
+
+**Solution:** Export the variable, or use `export DB_PASSWORD=""` if it is optional
+
+**7. Refusing to overwrite source file**
+
+```
+Error: refusing to overwrite source file 'config.toml'
+```
+
+**Solution:** `--output` points to your config or an imported file. Choose another path
+
+**8. Table already exists**
+
+```
+Error parsing TOML: toml: table shared already exists
+```
+
+**Solution:** The section is defined twice, or a file is imported twice. Keep one definition
+
+**9. Parent values are missing**
+
+**Solution:** Remove `--expand`. Inheritance only applies without it
+
+**10. Crash with `panic` or `stack overflow`**
+
+**Solution:** For `panic: interface conversion`, select a section instead of a single key. For `stack overflow`, look for variables or files that reference each other in a circle
+
 ### Debug Tips
 
 **Enable verbose mode:**
@@ -1312,8 +1442,8 @@ MIT License - see [LICENSE](LICENSE) file for details
 
 ## 🤝 Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/envsgen/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/envsgen/discussions)
+- **Issues**: [GitHub Issues](https://github.com/mcisback/envsgen/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/mcisback/envsgen/discussions)
 
 ---
 

@@ -66,7 +66,7 @@ Dotenv, Bash and Caddy line order is random on every run. JSON and YAML keys are
 
 ### Older versions
 
-This file describes the behaviour after v1.0.1. Version **v1.0.1 and earlier** (shown by running `envsgen` with no arguments) has these bugs; upgrade, or work around them:
+This file describes v1.1.0 and later. Version **v1.0.1 and earlier** (shown by running `envsgen` with no arguments) has these bugs; upgrade, or work around them:
 
 | Bug in v1.0.1 and earlier                                                          | Workaround                                      |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -81,25 +81,28 @@ This file describes the behaviour after v1.0.1. Version **v1.0.1 and earlier** (
 2. Run `command -v envsgen`. Running `envsgen` with no arguments prints the version and options.
 3. Identify the section, format and environment required. Put common values in shared tables or parent sections, and differences in child sections.
 4. Reference shared values with `${...}` instead of duplicating them. Read secrets from `${envs.NAME}`.
-5. Verify required OS variables are set, without printing their values.
-6. Generate to a temporary file, validate it, then replace the destination.
+5. Verify required OS variables are set and not empty, without printing their values.
+6. Generate. A failed run leaves the destination unchanged, but a successful one replaces it: use a temporary file when the result must be validated before it goes live.
 7. Validate with the consumer (`docker compose config`, `caddy validate`, `jq`, `bash -n`, or the application itself).
 8. Report changed sources, generated paths, missing prerequisites and what was or was not validated. Do not print secrets.
 
 ## Installation
 
-Requires Go 1.18+ (1.20+ recommended). From an Envsgen source checkout:
+Requires Go 1.25+ (Go 1.21+ can download the required toolchain automatically). From an Envsgen source checkout:
 
 ```bash
 make build                                  # ./builds/envsgen
 make install                                # /usr/local/bin/envsgen
 INSTALL_DIR=$HOME/.local/bin make install   # custom directory
 go build -o envsgen .                       # without make
-go install ./                               # into the Go bin directory
+go build -o "$(go env GOPATH)/bin/envsgen" . # into the Go bin directory
+make test                                   # run the test suite
 make uninstall                              # remove the detected installation
 ```
 
 Cross-compile into `builds/` with `make linux` (amd64), `make darwin` (Intel macOS), `make silicon` (Apple Silicon), `make windows` (amd64), or `make release` (cleans `builds/`, then builds all four). `make clean` deletes `builds/`.
+
+Do not use `go install ./`: the module is named `main`, so it installs a binary called `main`. For the same reason, `go test ./...` fails; use `make test`.
 
 Installing this skill does not install the CLI. Do not install system-wide or fetch a binary without the user's agreement.
 
@@ -905,4 +908,4 @@ envsgen config.toml backend.local -iv -v >/dev/null       # list all missing ref
 
 Do not write these; they are ideas or roadmap items: conditionals (`#!if`), explicit inheritance (`#!extends`), loops, template functions, default values, schema validation, encryption, configurable array delimiters, section-name prefixes on expanded keys, override priority between imported files, and watch mode. `#!if`, `#!endif` and `#!extends` lines are ordinary TOML comments and have no effect.
 
-In an Envsgen checkout, `README.md`, `TUTORIAL.md` and `examples/` contain further material. If they disagree with this file or the installed CLI, trust the actual CLI behaviour: for example, some README samples show unquoted JSON numbers and `""` volumes.
+In an Envsgen checkout, `README.md`, `TUTORIAL.md` and `examples/` contain further material. If they disagree with this file, trust the behaviour of the installed CLI.

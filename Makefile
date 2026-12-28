@@ -22,7 +22,7 @@ LDFLAGS := -ldflags "\
 	-X '$(PKG).InstallDir=$(INSTALL_DIR)' \
 "
 
-.PHONY: build clean run release linux darwin silicon windows
+.PHONY: build clean run test release linux darwin silicon windows
 
 ## Default build (local OS/ARCH)
 build:
@@ -33,6 +33,10 @@ build:
 ## Run locally (no build artifact)
 run:
 	go run $(LDFLAGS) .
+
+## Run tests (files are listed because Go cannot test a module named "main" via ./...)
+test:
+	go test main.go main_test.go
 
 ## Install native binary
 install: build

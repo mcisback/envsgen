@@ -56,13 +56,24 @@ Dotenv, Bash and Caddy line order is random on every run. JSON and YAML keys are
 
 1. **Argument order is fixed:** `envsgen <config.toml> <section> [options]`. Options before the section do not work.
 2. **The section must be a table** (`backend.local`), never a key (`backend.local.PORT`, which panics).
-3. **Quote numbers whose text matters:** `PORT = "8000"`, `RATE = "1.05"`. Unquoted numbers can be corrupted; see [Types and numbers](#types-and-numbers).
-4. **`-o` truncates its target immediately**, before the config is read. A failed run leaves an empty file, and `-o` pointing at the source TOML destroys it.
-5. **Missing OS variables are silent.** `${envs.NAME}` becomes an empty string even in strict mode. Check required variables yourself.
+3. **Quote numbers whose text matters:** `VERSION = "1.10"`. Unquoted, it becomes `1.1`; see [Types and numbers](#types-and-numbers).
+4. **`-o` replaces an existing file without asking**, but only after generation succeeds. A failed run leaves it unchanged, and Envsgen refuses to overwrite the config or any imported file.
+5. **Unset OS variables are errors in strict mode; empty ones are not.** Under `--docker` or `-iv`, an unset `${envs.NAME}` stays in the output as literal text.
 6. **`--docker` turns strict checking off.** Put `--strict-vars-check` *after* `--docker` to turn it back on.
 7. **`--expand`, `--docker` and `--caddy` disable parent inheritance.** Only the selected subtree is output.
 8. **Unknown options are ignored without an error.** `--output=file` and `-o=file` do nothing; write `--output file`.
-9. **Dotenv and Bash values are not escaped or quoted properly.** Inspect values containing quotes, `$`, backticks, `#`, or newlines.
+9. **Dotenv values are written raw, without quoting.** Inspect values containing quotes, `$`, backticks, `#`, or newlines.
+
+### Older versions
+
+This file describes the behaviour after v1.0.1. Version **v1.0.1 and earlier** (shown by running `envsgen` with no arguments) has these bugs; upgrade, or work around them:
+
+| Bug in v1.0.1 and earlier                                                          | Workaround                                      |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Unquoted decimals and referenced integers from 1,000,000 are corrupted             | Quote every number                              |
+| `-o` empties its target before reading the config, even if it is the source TOML   | Generate to a temporary file, then move it      |
+| Unset `${envs.NAME}` silently becomes an empty string                              | Check variables before generating               |
+| `--bash` values are not escaped, so `$(...)` and backticks run when sourced        | Do not source values you have not inspected     |
 
 ## Workflow
 
@@ -110,7 +121,7 @@ envsgen <path/to/config.toml> <section> [options]
 | `--expand`              | `-e`            | Include nested tables recursively (implemented, but missing from `--help`)      |
 | `--allow-shell`         |                 | Run commands in `` ${`...`} ``                                                  |
 | `--ignore-missing-vars` | `-iv`           | Leave unresolved `${...}` text in place                                         |
-| `--strict-vars-check`   | `-sv`           | Fail on missing TOML references (default, except with `--docker`)               |
+| `--strict-vars-check`   | `-sv`           | Fail on missing references and unset OS variables (default, except `--docker`)  |
 | `--verbose`             | `-v`            | Print skipped shell commands and ignored references to stderr                   |
 | `--help`                | `-h`            | Show version and usage                                                          |
 
@@ -132,7 +143,7 @@ Short options cannot be combined (`-jv` is silently ignored). The output format 
 | Situation                                                | Exit code |
 | -------------------------------------------------------- | --------- |
 | Success, help, or **no section given**                   | 0         |
-| Read, parse, lookup, shell or output error               | 1         |
+| Read, parse, lookup, unset variable, shell or output error | 1       |
 | Section points at a scalar, or references form a cycle   | 2 (crash) |
 
 Most error messages go to **stdout**, so `envsgen ... > .env` can write an error message into `.env`. Always check the exit status, and remember that omitting the section prints usage and still exits 0.
@@ -267,7 +278,15 @@ ALLOWED_HOSTS = ["${db.HOST}", "127.0.0.1"]
 JWT_SECRET = "${envs.JWT_SECRET_PROD}"
 ```
 
-An unset variable yields an empty string with no error or warning, even with `--strict-vars-check --verbose`. Check first, without revealing values:
+| Variable          | Strict (default)                                       | `--docker` or `-iv`                  |
+| ----------------- | ------------------------------------------------------ | ------------------------------------ |
+| Set               | Its value                                              | Its value                            |
+| Set to `""`       | Empty string                                           | Empty string                         |
+| Unset             | `environment variable 'NAME' is not set`, exit 1       | `${envs.NAME}` remains in the output |
+
+For an optional variable, set it to empty explicitly: `export NAME=""`. Compose rejects a leftover `${envs.NAME}` as an invalid interpolation, so a missing secret does not go unnoticed there.
+
+Envsgen stops at the first unset variable and accepts empty ones. To report all missing or empty variables at once, without revealing values:
 
 ```bash
 missing=0
@@ -328,30 +347,21 @@ Fallback syntax such as `${NAME:-default}` is not an Envsgen feature: it is trea
 | ---------------------------------- | ----------------- | ---------------------- | ---------------------- |
 | `T = true`                         | `true`            | `true`                 | `true`                 |
 | `N = 8000`                         | `8000`            | `"8000"` (string)      | `"8000"` (string)      |
-| `F = 0.5`                          | `0.500000`        | `"0.500000"`           | `"0.500000"`           |
-| `F = 1.05`                         | **`150000`**      | **`"150000"`**         | **`"150000"`**         |
-| `F = 3.14159265`                   | `3.141593`        | `"3.141593"`           | `"3.141593"`           |
+| `F = 1.05`                         | `1.05`            | `"1.05"`               | `"1.05"`               |
+| `F = 10.0`                         | `10`              | `"10"`                 | `"10"`                 |
 | `S = "1.05"`                       | `1.05`            | `"1.05"`               | `"1.05"`               |
 | `D = 2024-01-02`                   | `2024-01-02`      | `"2024-01-02"`         | `"2024-01-02"`         |
 | `A = ["a", "b"]`                   | `[a b]`           | `["a", "b"]`           | list                   |
 | `A = [80, 443]`                    | `[80 443]`        | `[80, 443]` (numbers)  | list of numbers        |
 
-Referenced numbers go through a different conversion:
-
-| Definition     | `"${path}"` gives     |
-| -------------- | --------------------- |
-| `8000`         | `8000`                |
-| `999999`       | `999999`              |
-| `1000000`      | **`1e+06`**           |
-| `12312322`     | **`1.2312322e+07`**   |
-| `1.05`         | **`15`**              |
+Integers and decimals keep their exact value, whether used directly, referenced with `${...}` or placed in an array.
 
 Consequences:
 
-- **Quote decimals, and any integer of 1,000,000 or more.** Quoting all numbers is the simplest safe policy.
+- Quote numbers whose *text* matters: `VERSION = 1.10` gives `1.1`, and `10.0` gives `10`. Use `VERSION = "1.10"`.
 - Scalar numbers always become strings in JSON and YAML. There is no way to emit a scalar JSON number, so the consumer must convert it, or post-process: `envsgen config.toml app --json | jq '.PORT |= tonumber'`.
 - Interpolated booleans also become strings: `DEBUG = "${shared.DEBUG}"` gives JSON `"true"`.
-- Numbers in arrays stay numbers, but YAML and dotenv print large ones as `2.5e+06`.
+- Numbers in arrays stay numbers in JSON and YAML.
 - Dotenv and Bash arrays use Go's `[a b]` form, which most applications cannot parse. When a list is needed, write a string: `ALLOWED_HOSTS = "a.com,b.com"`.
 - Nested arrays, inline tables in arrays and `[[array.of.tables]]` are output, but `${...}` inside them is **not** resolved and does not raise an error.
 
@@ -466,7 +476,7 @@ export DEBUG="true"
 export HOSTS="[a.com b.com]"
 ```
 
-Values sit inside double quotes **without escaping**. A value containing `$(...)`, backticks or `$NAME` is evaluated when sourced, and an embedded `"` breaks the script. `bash -n` does not detect this. Never source output built from untrusted values. The file is not marked executable, and running it instead of sourcing it does not affect the current shell.
+Values are escaped (`\`, `"`, `$` and backticks), so sourcing sets them literally: `$(...)`, backticks and `$HOME` are **not** evaluated. To use a value from the environment, reference it as `${envs.HOME}` when generating. Variable names are not escaped, so do not generate from untrusted TOML. The file is not marked executable, and running it instead of sourcing it does not affect the current shell.
 
 ## Docker Compose
 
@@ -742,7 +752,7 @@ db_data = {}
 reverse_proxy = "backend:${shared.BACKEND_PORT}"
 ```
 
-`generate.sh` writes each file only after generation succeeds:
+`generate.sh` checks required variables and replaces each file atomically:
 
 ```bash
 #!/usr/bin/env bash
@@ -861,12 +871,14 @@ Comments, blank lines and quotes in the original show up as differences; check t
 | `Error #!import file`                                          | Path is relative to the entry-point file; remove trailing comments and quotes.                             |
 | `table ... already exists`                                     | Duplicate table, file imported twice, or import names sharing a prefix.                                    |
 | `${...}` remains in the output                                 | Missing reference with `--docker` or `-iv`, or a placeholder in a table inside an array.                   |
-| Value is empty                                                 | OS variable unset, or a shell command without `--allow-shell` (use `--verbose` for the latter).            |
-| Number is wrong, or shows `e+06`                               | Quote it in the TOML.                                                                                      |
+| Value is empty                                                 | OS variable set to empty, or a shell command without `--allow-shell` (use `--verbose` for the latter).            |
+| `environment variable 'X' is not set`                          | Export it, or `export X=""` if it is optional.                                                             |
+| Number is wrong, or shows `e+06`                               | Envsgen v1.0.1 or earlier: upgrade, or quote it in the TOML.                                               |
 | Parent values missing                                          | Remove `--expand`; it disables inheritance.                                                                |
 | Nested values missing                                          | Add `--expand`.                                                                                            |
 | Wrong format                                                   | Pass a format option; the extension is not used. The last format option wins.                              |
-| Output file is empty                                           | Generation failed after `-o` truncated it. Read the error and use a temporary file.                        |
+| `refusing to overwrite source file`                            | `-o` points to the config or an imported file. Choose another path.                                        |
+| Output file is empty after a failure                           | Envsgen v1.0.1 or earlier: upgrade, or use a temporary file.                                               |
 | Option has no effect                                           | Misspelled, combined, or written as `--option=value`.                                                      |
 | Compose: `volumes.x must be a mapping or null`                 | Use `x = {}` instead of `x = ""`.                                                                          |
 | Caddy: `x y is not an object`                                  | Selected one level too deep. Select the parent of the site addresses.                                      |

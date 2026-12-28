@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -34,6 +36,10 @@ var allowShell bool = false
 var includeChildSections bool = false
 var beVerbose = false
 var ignoreMissingVars = false
+
+// sourceFiles lists the config file and everything it imports,
+// so --output can refuse to overwrite one of them.
+var sourceFiles []string
 
 func printUsageAndExit() {
 	fmt.Println("Version: ", Version)
@@ -95,7 +101,13 @@ func GetVariableValue(data any, path string) (any, error) {
 		parts = parts[1:]
 		envVar := strings.Join(parts, "")
 
-		return os.Getenv(envVar), nil
+		// A variable explicitly set to "" is valid, an unset one is not
+		value, isSet := os.LookupEnv(envVar)
+		if !isSet {
+			return nil, fmt.Errorf("environment variable '%s' is not set", envVar)
+		}
+
+		return value, nil
 	}
 
 	return GetNodeFromPath(data, path)
@@ -122,15 +134,48 @@ func GetNodeFromPath(root any, path string) (any, error) {
 	return current, nil
 }
 
-func ReplaceIfMatch(s, pattern, replaceWith string) string {
-	re := regexp.MustCompile(pattern)
+// normalizeNumbers converts every json.Number to int64 when it fits, float64 otherwise,
+// so large integers don't lose precision by going through float64.
+func normalizeNumbers(node any) any {
+	switch v := node.(type) {
+	case map[string]any:
+		for k, item := range v {
+			v[k] = normalizeNumbers(item)
+		}
+	case []any:
+		for i, item := range v {
+			v[i] = normalizeNumbers(item)
+		}
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return n
+		}
 
-	if !re.MatchString(s) {
-		return s
+		// Cannot fail: the number was encoded from a TOML int64 or float64
+		f, _ := v.Float64()
+		return f
 	}
 
-	out := re.ReplaceAllString(s, replaceWith)
-	return out
+	return node
+}
+
+// formatValue renders a value as plain text, never using scientific notation for numbers
+func formatValue(value any) string {
+	switch v := value.(type) {
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case []any:
+		items := make([]string, len(v))
+		for i, item := range v {
+			items[i] = formatValue(item)
+		}
+
+		return "[" + strings.Join(items, " ") + "]"
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 func pathToVarValue(root any, input string) string {
@@ -168,12 +213,8 @@ func pathToVarValue(root any, input string) string {
 			// recursively resolve nested variables inside the string
 			return pathToVarValue(root, v)
 
-		case int, int8, int16, int32, int64,
-			uint, uint8, uint16, uint32, uint64,
-			float32, float64:
-			s := fmt.Sprint(v)
-			// strip trailing ".0" / ".0000" etc
-			return ReplaceIfMatch(s, `\.0+`, "")
+		case int64, float64:
+			return formatValue(v)
 
 		case bool:
 			return fmt.Sprintf("%t", v)
@@ -229,9 +270,8 @@ func parseVariables(root any, node any) any {
 		case bool:
 			value := v.(bool)
 			out[k] = value
-		case float32, float64:
-			value := fmt.Sprintf("%f", v.(float64))
-			out[k] = ReplaceIfMatch(value, `\.0+`, "")
+		case int64, float64:
+			out[k] = formatValue(v)
 		default:
 			value := v.(string)
 
@@ -258,7 +298,7 @@ func main() {
 	var section string
 
 	outputMode := O_DOTENV // default mode
-	outputFile := os.Stdout
+	outputPath := ""       // stdout
 
 	if len(os.Args) < 2 {
 		printUsageAndExit()
@@ -325,14 +365,7 @@ func main() {
 				os.Exit(1)
 			}
 
-			file, err := os.Create(outPath)
-			if err != nil {
-				fmt.Printf("Error: cannot write to file '%s': %v\n", outPath, err)
-				os.Exit(1)
-			}
-
-			defer file.Close()
-			outputFile = file
+			outputPath = outPath
 
 			i++ // skip filename
 			continue
@@ -358,6 +391,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	sourceFiles = append(sourceFiles, configFilePath)
+
 	raw = []byte(preProcessTOML(configFilePath, string(raw)))
 
 	// fmt.Println(string(raw))
@@ -380,10 +415,15 @@ func main() {
 
 	// 3) JSON bytes -> generic JSON data (interface{})
 	var data any
-	if err := json.Unmarshal(jsonBytes, &data); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(jsonBytes))
+	decoder.UseNumber() // keep numbers exact
+
+	if err := decoder.Decode(&data); err != nil {
 		fmt.Printf("Error unmarshalling JSON: %v\n", err)
 		os.Exit(1)
 	}
+
+	data = normalizeNumbers(data)
 
 	// Root must be an object
 	root, ok := data.(map[string]any)
@@ -451,23 +491,55 @@ func main() {
 		toPrint = parseVariables(root, finalObj)
 	}
 
+	// Render everything in memory first, so a failure never touches the output file
+	var output bytes.Buffer
+
 	switch outputMode {
 	case O_JSON:
 		// print JSON
-		printJSON(toPrint, outputFile)
+		printJSON(toPrint, &output)
 	case O_DOTENV:
 		// print dotenv
-		printDotEnv("", toPrint, outputFile)
+		printDotEnv("", toPrint, &output)
 	case O_YAML:
-		printYAML(toPrint, outputFile)
+		printYAML(toPrint, &output)
 	case O_BASH:
-		printBASH("", toPrint, outputFile)
+		printBASH("", toPrint, &output)
 	case O_CADDY:
-		printCADDY(toPrint, outputFile)
+		printCADDY(toPrint, &output)
 	case O_DOCKER:
-		printYAML(toPrint, outputFile)
+		printYAML(toPrint, &output)
 	default:
 		fmt.Printf("Error: unknown output mode '%s'\n", outputMode)
+		os.Exit(1)
+	}
+
+	writeOutput(outputPath, output.Bytes())
+}
+
+func writeOutput(outputPath string, content []byte) {
+	if outputPath == "" {
+		if _, err := os.Stdout.Write(content); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: cannot write to stdout: %v\n", err)
+			os.Exit(1)
+		}
+
+		return
+	}
+
+	// os.SameFile also catches symlinks and different spellings of the same path
+	if outInfo, err := os.Stat(outputPath); err == nil {
+		for _, source := range sourceFiles {
+			srcInfo, err := os.Stat(source)
+			if err == nil && os.SameFile(outInfo, srcInfo) {
+				fmt.Printf("Error: refusing to overwrite source file '%s'\n", source)
+				os.Exit(1)
+			}
+		}
+	}
+
+	if err := os.WriteFile(outputPath, content, 0666); err != nil {
+		fmt.Printf("Error: cannot write to file '%s': %v\n", outputPath, err)
 		os.Exit(1)
 	}
 }
@@ -502,13 +574,13 @@ func printDotEnv(prefix string, data any, outputFile io.Writer) {
 			case map[string]any:
 				printDotEnv(pre, v, outputFile)
 			default:
-				fmt.Fprintf(outputFile, "%s=%v\n", pre, v)
+				fmt.Fprintf(outputFile, "%s=%s\n", pre, formatValue(v))
 			}
 
 			continue
 		}
 
-		fmt.Fprintf(outputFile, "%s=%v\n", prefix+k, v)
+		fmt.Fprintf(outputFile, "%s=%s\n", prefix+k, formatValue(v))
 	}
 }
 
@@ -570,7 +642,7 @@ func printCADDYBlock(level string, blockName string, block map[string]any, outpu
 
 			// handle the special "_" array
 			for _, item := range v {
-				fmt.Fprintf(outputFile, "%s%s %v\n", level, blockName, item)
+				fmt.Fprintf(outputFile, "%s%s %s\n", level, blockName, formatValue(item))
 			}
 
 			fmt.Fprintln(outputFile)
@@ -608,10 +680,17 @@ func printCADDYArray(level string, directive string, array []any, outputFile io.
 	fmt.Fprintf(outputFile, "%s%s", level, directive)
 
 	for _, v := range array {
-		fmt.Fprintf(outputFile, " %v", v)
+		fmt.Fprintf(outputFile, " %s", formatValue(v))
 	}
 
 	fmt.Fprintln(outputFile)
+}
+
+// bashEscaper escapes the characters bash still interprets inside double quotes
+var bashEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
+
+func escapeBash(value string) string {
+	return bashEscaper.Replace(value)
 }
 
 func printBASH(prefix string, data any, outputFile io.Writer) {
@@ -638,13 +717,13 @@ func printBASH(prefix string, data any, outputFile io.Writer) {
 			case map[string]any:
 				printBASH(pre, v, outputFile)
 			default:
-				fmt.Fprintf(outputFile, "export %s=\"%v\"\n", pre, v)
+				fmt.Fprintf(outputFile, "export %s=\"%s\"\n", pre, escapeBash(formatValue(v)))
 			}
 
 			continue
 		}
 
-		fmt.Fprintf(outputFile, "export %s=\"%v\"\n", prefix+k, v)
+		fmt.Fprintf(outputFile, "export %s=\"%s\"\n", prefix+k, escapeBash(formatValue(v)))
 	}
 }
 
@@ -696,6 +775,8 @@ func preProcessTOML(configFilePath string, raw string) string {
 			fmt.Printf("Error #!import file '%s': %v\n", fileToImport, err)
 			os.Exit(1)
 		}
+
+		sourceFiles = append(sourceFiles, fileToImport)
 
 		// Recurse if imports nest like curious little Matryoshkas
 		if re.Match(toml) {

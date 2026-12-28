@@ -580,6 +580,7 @@ LOG_FILE = "/var/log/${config.ENV_NAME}.log"
 
 - Unresolved variables cause immediate exit with error
 - Missing TOML keys trigger errors
+- Unset OS environment variables (`${envs.NAME}`) trigger errors; variables explicitly set to an empty string are allowed
 - Variables resolving to objects (not primitives) trigger errors
 
 **With `--ignore-missing-vars`:**

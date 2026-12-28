@@ -670,6 +670,8 @@ ensure_dirs() {
 # =============================================================================
 # These environment variables should be set for production builds.
 # For local development, you can use placeholder values or set them to empty.
+# Every variable a section references must be set, even if empty (export NAME=""),
+# otherwise envsgen stops with an error.
 
 validate_env_vars() {
     local missing=()
@@ -682,10 +684,10 @@ validate_env_vars() {
     fi
     
     # Optional but recommended
-    [ -z "$APP_ENCRYPTION_KEY" ] && log_warn "APP_ENCRYPTION_KEY not set, using default"
-    [ -z "$STRIPE_PUBLIC_KEY" ] && log_warn "STRIPE_PUBLIC_KEY not set"
-    [ -z "$STRIPE_SECRET_KEY" ] && log_warn "STRIPE_SECRET_KEY not set"
-    [ -z "$SENDGRID_API_KEY" ] && log_warn "SENDGRID_API_KEY not set"
+    [ -z "$APP_ENCRYPTION_KEY" ] && log_warn "APP_ENCRYPTION_KEY not set or empty"
+    [ -z "$STRIPE_PUBLIC_KEY" ] && log_warn "STRIPE_PUBLIC_KEY not set or empty"
+    [ -z "$STRIPE_SECRET_KEY" ] && log_warn "STRIPE_SECRET_KEY not set or empty"
+    [ -z "$SENDGRID_API_KEY" ] && log_warn "SENDGRID_API_KEY not set or empty"
     
     if [ ${#missing[@]} -gt 0 ]; then
         log_error "Missing required environment variables for production:\n  ${missing[*]}\n\nSet them or use --local flag for development."
